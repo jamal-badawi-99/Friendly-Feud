@@ -1,4 +1,5 @@
 import TitleMusic from "@/components/Admin/GameDisplay/TitleMusic";
+import JoyConPanel from "@/components/Admin/JoyConPanel";
 import Panel from "@/components/Admin/Panel";
 import Players from "@/components/Admin/Players";
 import BuzzerTable from "@/components/BuzzerTable";
@@ -67,6 +68,8 @@ export default function Sidebar({
         )}
         <p className="mt-2 text-xs text-foreground opacity-60">{t("Changing rounds also clears buzzers")}</p>
       </Panel>
+
+      <JoyConPanel game={game} send={send} />
 
       <Panel
         title={<span className="capitalize">{`${t("players")} (${t("number", { count: playerCount })})`}</span>}

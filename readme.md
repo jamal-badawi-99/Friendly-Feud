@@ -18,6 +18,7 @@ Features:
   load games in either `/new` or `/admin`
 - seperated admin console from game window
 - Buzzer functionality that accounts for latency with registered players. `/buzzer`
+- Nintendo Switch Joy-Cons as wireless buzzers, straight from the host screen (Chrome or Edge)
 - functional fast money round with appropriate controls
 - Changable title screen text
 - Sounds at triggered events

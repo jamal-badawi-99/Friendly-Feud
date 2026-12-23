@@ -38,8 +38,12 @@ export class Setup {
     };
   }
 
-  async host(): Promise<{ context: BrowserContext; page: Page }> {
+  /** `prepare` runs before the host's page opens, e.g. to add init scripts. */
+  async host(
+    prepare?: (context: BrowserContext) => Promise<unknown>
+  ): Promise<{ context: BrowserContext; page: Page }> {
     const hostContext = await this.browser.newContext();
+    await prepare?.(hostContext);
     this.clients.host.context = hostContext;
     this.clients.host.page = await hostContext.newPage();
     await this.clients.host.page.goto("/", { waitUntil: "domcontentloaded", timeout: 10000 });
