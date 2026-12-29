@@ -2,6 +2,7 @@ import ControlButton from "@/components/Admin/ControlButton";
 import Panel from "@/components/Admin/Panel";
 import { JoyCon } from "@/lib/joycon/JoyCon";
 import { useJoyCons } from "@/lib/joycon/useJoyCons";
+import { useSavedState } from "@/lib/useSavedState";
 import { getTeamDisplayName } from "@/lib/utils";
 import { Game, WSAction, WSEvent } from "@/types/game";
 import { ArrowLeftRight, BellRing, Gamepad2, Plus } from "lucide-react";
@@ -15,22 +16,6 @@ interface JoyConPanelProps {
 }
 
 const PRESS_LIGHT_MS = 400;
-
-/** State that this browser remembers. */
-function useSavedState<T>(key: string, initial: T) {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "") as T;
-    } catch {
-      return initial;
-    }
-  });
-  const save = (next: T) => {
-    localStorage.setItem(key, JSON.stringify(next));
-    setValue(next);
-  };
-  return [value, save] as const;
-}
 
 export default function JoyConPanel({ game, send }: JoyConPanelProps) {
   const { t } = useTranslation();

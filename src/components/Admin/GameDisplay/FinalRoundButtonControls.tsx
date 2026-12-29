@@ -1,5 +1,14 @@
 import FinalRoundPointTotals from "@/components/Admin/GameDisplay/FinalRoundPointTotals";
-import { debounce, isFinalRoundPointsGiven } from "@/lib/utils";
+import {
+  awardFinalAnswer,
+  debounce,
+  getPickedFinalAnswer,
+  isFinalAnswerAwarded,
+  isFinalRoundPointsGiven,
+  pickFinalAnswer,
+  revealFinalAnswer,
+  updateActiveFinalRow,
+} from "@/lib/utils";
 import { FinalRound, Game, WSEvent } from "@/src/types/game";
 import { Award, Check, Eye, EyeOff, Repeat } from "lucide-react";
 import { Dispatch, SetStateAction } from "react";
@@ -12,20 +21,6 @@ interface FinalRoundButtonControlsProps {
 }
 
 const TEXT_SHADOW = "2px 2px 0 black";
-
-/** Selection is stored negative (-(n + 1)) until points are awarded. */
-function pickedAnswer(row: FinalRound) {
-  return row.selection >= 0 ? row.selection : -row.selection - 1;
-}
-
-function isAwarded(row: FinalRound) {
-  return row.revealed && row.selection >= 0;
-}
-
-function updateActiveRow(game: Game, index: number, change: (row: FinalRound) => FinalRound): Game {
-  const key = game.is_final_second ? "final_round_2" : "final_round";
-  return { ...game, [key]: game[key].map((row, i) => (i === index ? change(row) : row)) };
-}
 
 /** A read-only copy of one row as the TV shows it. */
 function TvRow({ row, hiddenOnTv }: { row: FinalRound; hiddenOnTv: boolean }) {
@@ -45,7 +40,7 @@ function TvRow({ row, hiddenOnTv }: { row: FinalRound; hiddenOnTv: boolean }) {
       <div
         className={`flex w-12 shrink-0 items-center justify-center border-2 bg-black text-xl font-bold text-white ${hiddenOnTv ? "opacity-50" : ""}`}
       >
-        {isAwarded(row) ? t("number", { count: row.points }) : ""}
+        {isFinalAnswerAwarded(row) ? t("number", { count: row.points }) : ""}
       </div>
     </div>
   );
@@ -59,7 +54,7 @@ interface ControlRowProps extends FinalRoundButtonControlsProps {
 function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
   const { t } = useTranslation();
   const partner = game.is_final_second ? game.final_round[index] : null;
-  const awarded = isAwarded(row);
+  const awarded = isFinalAnswerAwarded(row);
   // Once this player's points were given to their team, their score must not change.
   const locked = game.settings.final_round_teams && isFinalRoundPointsGiven(game, game.is_final_second ? 1 : 0);
 
@@ -119,7 +114,7 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
               const input = e.target.value;
               setGame((prevGame) => {
                 if (prevGame === null) return prevGame;
-                const next = updateActiveRow(prevGame, index, (r) => ({ ...r, input }));
+                const next = updateActiveFinalRow(prevGame, index, (r) => ({ ...r, input }));
                 send({ action: "data", data: next });
                 return next;
               });
@@ -154,13 +149,7 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
               : "border-white bg-primary-700 text-white hover:bg-primary-900"
           }`}
           onClick={() => {
-            // Old saved games stored a non-negative selection before points were awarded.
-            const next = updateActiveRow(game, index, (r) =>
-              r.points === 0 && r.selection >= 0
-                ? { ...r, revealed: true, selection: -(r.selection + 1) }
-                : { ...r, revealed: true }
-            );
-            commit(next);
+            commit(updateActiveFinalRow(game, index, revealFinalAnswer));
             send({ action: "final_reveal" });
           }}
         >
@@ -170,12 +159,12 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
         <select
           id={`finalRoundAnswer${index}Selector`}
           aria-label={t("Matching answer")}
-          value={pickedAnswer(row)}
+          value={getPickedFinalAnswer(row)}
           disabled={locked}
           className="min-w-0 rounded-lg border-2 border-blue-300 bg-black px-2 py-1.5 text-sm text-white disabled:opacity-50"
           onChange={(e) => {
             const picked = parseInt(e.target.value);
-            commit(updateActiveRow(game, index, (r) => ({ ...r, selection: -(picked + 1) })));
+            commit(updateActiveFinalRow(game, index, (r) => pickFinalAnswer(r, picked)));
           }}
         >
           <option value={0}>({t("No Answer")}) 0</option>
@@ -191,11 +180,8 @@ function ControlRow({ game, send, setGame, row, index }: ControlRowProps) {
           disabled={locked}
           className="inline-flex items-center justify-center gap-1.5 rounded-lg border-2 border-success-900 bg-success-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-success-900 disabled:pointer-events-none disabled:opacity-50"
           onClick={() => {
-            const picked = pickedAnswer(row);
-            const answer = picked !== 0 ? row.answers[picked - 1] : null;
-            const points = answer ? Number(answer[1]) || 0 : 0;
-            commit(updateActiveRow(game, index, (r) => ({ ...r, points, selection: picked })));
-            send({ action: picked !== 0 ? "final_submit" : "mistake" });
+            commit(updateActiveFinalRow(game, index, awardFinalAnswer));
+            send({ action: getPickedFinalAnswer(row) !== 0 ? "final_submit" : "mistake" });
           }}
         >
           <Award size={16} />

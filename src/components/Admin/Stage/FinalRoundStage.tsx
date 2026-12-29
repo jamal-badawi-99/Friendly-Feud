@@ -1,9 +1,11 @@
 import ControlButton from "@/components/Admin/ControlButton";
 import FinalRoundButtonControls from "@/components/Admin/GameDisplay/FinalRoundButtonControls";
+import FinalRoundFastMode from "@/components/Admin/GameDisplay/FinalRoundFastMode";
 import MultiplierControl from "@/components/Admin/MultiplierControl";
 import { AdminControls } from "@/components/Admin/types";
+import { useSavedState } from "@/lib/useSavedState";
 import { anyFinalRoundPointsGiven, getFinalRoundMultiplier } from "@/lib/utils";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Pause, Play, RotateCcw, Timer } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Pause, Play, RotateCcw, Timer, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 interface FinalRoundStageProps extends AdminControls {
@@ -26,6 +28,7 @@ export default function FinalRoundStage({
   setTimerCompleted,
 }: FinalRoundStageProps) {
   const { t } = useTranslation();
+  const [fastMode, setFastMode] = useSavedState("finalRoundFastMode", false);
   const finalTitle = game.settings.final_round_title || t("Final Round");
   const timerIndex = game.is_final_second ? 1 : 0;
   const activeTimer = game.final_round_timers[timerIndex];
@@ -38,6 +41,17 @@ export default function FinalRoundStage({
             <h2 id="finalRoundNumberText" className="text-3xl font-bold text-foreground">
               {finalTitle} {t("number", { count: game.is_final_second ? 2 : 1 })}
             </h2>
+            <ControlButton
+              id="finalRoundFastModeButton"
+              role="switch"
+              aria-checked={fastMode}
+              size="sm"
+              variant={fastMode ? "success" : "neutral"}
+              icon={<Zap size={16} />}
+              onClick={() => setFastMode(!fastMode)}
+            >
+              {t("Fast mode")}: {fastMode ? t("On") : t("Off")}
+            </ControlButton>
             {game.settings.final_round_teams && (
               <MultiplierControl
                 inputId="finalRoundMultiplierInput"
@@ -175,10 +189,27 @@ export default function FinalRoundStage({
         </div>
       </div>
 
-      <p className="text-sm text-foreground opacity-70">
-        {t("For each answer: type what the player said, reveal it, pick the matching answer, then award points.")}
-      </p>
-      <FinalRoundButtonControls game={game} setGame={setGame} send={send} />
+      {fastMode ? (
+        <FinalRoundFastMode
+          key={game.is_final_second ? "player-2" : "player-1"}
+          game={game}
+          setGame={setGame}
+          send={send}
+          timerCompleted={timerCompleted}
+          onAllAnswered={() => {
+            if (!timerStarted) return;
+            send({ action: "stop_timer" });
+            setTimerStarted(false);
+          }}
+        />
+      ) : (
+        <>
+          <p className="text-sm text-foreground opacity-70">
+            {t("For each answer: type what the player said, reveal it, pick the matching answer, then award points.")}
+          </p>
+          <FinalRoundButtonControls game={game} setGame={setGame} send={send} />
+        </>
+      )}
     </div>
   );
 }
